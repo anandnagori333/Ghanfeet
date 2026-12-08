@@ -655,6 +655,9 @@ var EXTRA_FIDS = [3,4];   // Dhalde, Muksar in Ton (chhote button)
 var FIDS = MAIN_FIDS.concat(EXTRA_FIDS);
 
 function pf(v){ return parseFloat(String(v==null?'':v).replace(/[\u2212\u2013]/g,'-').replace(/,/g,''))||0; }
+function remTxt(r){ r=r2(r||0); return r>0?'Rs '+fmt(r):(r<0?'Advance bacha Rs '+fmt(-r):'PAID'); }
+function remCol(r){ r=r2(r||0); return r>0?'#B03020':(r<0?'#1a5abf':'#2A8A48'); }
+function setRemField(id,rem){ var el=document.getElementById(id); el.value=Math.abs(rem).toFixed(2); var lb=el.parentNode.querySelector('label'); if(lb) lb.innerHTML=rem<0?'Advance Bacha (&#8377;)':'Remaining (&#8377;)'; el.style.color=rem<0?'#1a5abf':''; }
 function r2(n){ return Math.round((Number(n)+(n>=0?1:-1)*1e-9)*100)/100; }
 function roSign(id,cb){ var el=document.getElementById(id); var v=String(el.value).trim(); if(v.charAt(0)==='-') v=v.slice(1); else v='-'+v; el.value=v; if(cb)cb(); el.focus(); }
 function roAuto(id,subFn,cb){ var sub=r2(subFn()); var ro=r2(Math.round(sub)-sub); document.getElementById(id).value=ro?ro.toFixed(2):''; if(cb)cb(); }
@@ -984,7 +987,7 @@ function recalcPayment(){
   var paid=pf(document.getElementById('paid').value);
   var rem=r2(net-adv-paid);
   document.getElementById('netPayable').value=net.toFixed(2);
-  document.getElementById('remaining').value=rem>0?rem.toFixed(2):'0.00';
+  setRemField('remaining',rem);
   document.getElementById('grandTotalAmt').innerHTML='&#8377; '+fmt(net);
 }
 
@@ -1010,7 +1013,7 @@ function populateSummary(){
   document.getElementById('s-advance').textContent='Rs '+fmt(adv);
   document.getElementById('s-paid').textContent='Rs '+fmt(paid);
   var re=document.getElementById('s-remaining');
-  re.innerHTML=rem>0?'<span class="badge-remaining">Rs '+fmt(rem)+'</span>':'<span class="badge-paid">FULLY PAID</span>';
+  re.innerHTML=rem>0?'<span class="badge-remaining">Rs '+fmt(rem)+'</span>':(rem<0?'<span class="badge-paid" style="background:#E3ECFA;color:#1a5abf">Advance bacha Rs '+fmt(-rem)+'</span>':'<span class="badge-paid">FULLY PAID</span>');
 
   var bd=document.getElementById('s-breakdown'); bd.innerHTML='';
   items.forEach(function(it, idx){
@@ -1091,8 +1094,7 @@ function populateBill(data){
   document.getElementById('b-footer-date').textContent=data.dateStr||'';
   document.getElementById('b-footer-firm').textContent=data.firmName||'Sandstone Supply';
   var re=document.getElementById('b-remaining');
-  if((data.remaining||0)>0){ re.textContent='Rs '+fmt(data.remaining); re.style.color='var(--danger)'; }
-  else{ re.textContent='PAID'; re.style.color='var(--success)'; }
+  re.textContent=remTxt(data.remaining); re.style.color=remCol(data.remaining);
   document.getElementById('b-table').innerHTML=itemTableHTML(data.items);
   var ftotals={};
   (data.items||[]).forEach(function(it){
@@ -1187,8 +1189,8 @@ function renderHistory(){
   bills.forEach(function(bill){
     var billIdx=savedBills.indexOf(bill);
     var card=document.createElement('div'); card.className='bill-card-hist';
-    var rc=bill.remaining>0?'var(--danger)':'var(--success)';
-    var rt=bill.remaining>0?'Balance: Rs '+fmt(bill.remaining):'Fully Paid';
+    var rc=remCol(bill.remaining);
+    var rt=bill.remaining>0?'Balance: Rs '+fmt(bill.remaining):(r2(bill.remaining||0)<0?remTxt(bill.remaining):'Fully Paid');
     var _fnames=(bill.items||[]).map(function(it){return F[it.formulaId||1].name;});
     var _seen={};var _uniq=[];_fnames.forEach(function(n){if(!_seen[n]){_seen[n]=1;_uniq.push(n);}});
     var formulaNames=_uniq.join(', ');
@@ -1299,7 +1301,7 @@ function viewBill(idx){
     });
     vFtHTML+='</div>';
   }
-  var rc=data.remaining>0?'#B03020':'#2A8A48', rt=data.remaining>0?'Rs '+fmt(data.remaining):'PAID';
+  var rc=remCol(data.remaining), rt=remTxt(data.remaining);
   var roRow=(data.roundoff&&data.roundoff!==0)?'<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #d8c9b0;font-size:13px;"><span style="color:#5A3A18">Round Off</span><span style="font-weight:700">'+roStr(data.roundoff)+'</span></div>':'';
   document.getElementById('viewBillContent').innerHTML=
     '<div style="text-align:center;padding:20px 18px 14px;border-bottom:1px solid #e8dcc8;">'
@@ -1392,8 +1394,8 @@ function downloadBillPdf(idx){
     fTotalsHTML += '</div>';
   }
 
-  var rc = (data.remaining||0)>0 ? '#B03020' : '#2A8A48';
-  var rt = (data.remaining||0)>0 ? 'Rs '+fmt(data.remaining) : 'PAID';
+  var rc = remCol(data.remaining);
+  var rt = remTxt(data.remaining);
   var roRow = (data.roundoff && data.roundoff!==0)
     ? '<div class="ar"><span style="color:#5A3A18">Round Off</span><span style="font-weight:700">'+roStr(data.roundoff)+'</span></div>' : '';
   var mineTag = '';
@@ -1669,8 +1671,9 @@ function savePdfBill(data, pdfName, pft){
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(42,24,0);
   doc.text('Remaining Balance', m, y);
   var remAmt=data.remaining||0;
-  doc.setTextColor(remAmt>0?176:42, remAmt>0?48:138, remAmt>0?32:72);
-  doc.text(remAmt>0?money(remAmt):'PAID', pageW-m, y, {align:'right'});
+  remAmt=r2(remAmt);
+  if(remAmt>0) doc.setTextColor(176,48,32); else if(remAmt<0) doc.setTextColor(26,90,191); else doc.setTextColor(42,138,72);
+  doc.text(remAmt>0?money(remAmt):(remAmt<0?'Advance bacha '+money(-remAmt):'PAID'), pageW-m, y, {align:'right'});
   y+=20;
   doc.setDrawColor(216,201,176); doc.setLineWidth(0.5); doc.line(m,y,pageW-m,y); y+=14;
 
@@ -1841,7 +1844,7 @@ function sendMsg(){
     return 'Namaste'+(buyer?' '+buyer:'')+',\nSize detail PDF bhej raha hoon.\n'+(d.billNo?d.billNo+' | ':'')+(d.dateStr||'')+(d.vehicleNo&&d.vehicleNo!=='--'?' | Gaadi: '+d.vehicleNo:'')+'\n- '+(d.firmName||'Anand Stones Suppliers');
   }
   return 'Namaste'+(buyer?' '+buyer:'')+',\nAapka bill PDF bhej raha hoon.\n'+(d.billNo?d.billNo+' | ':'')+(d.dateStr||'')+(d.vehicleNo&&d.vehicleNo!=='--'?' | Gaadi: '+d.vehicleNo:'')
-    +'\nNet Amount: Rs '+fmt(d.netPayable||0)+((d.remaining||0)>0?'\nBaaki: Rs '+fmt(d.remaining):'\nPAID')+'\n- '+(d.firmName||'Anand Stones Suppliers');
+    +'\nNet Amount: Rs '+fmt(d.netPayable||0)+(r2(d.remaining||0)>0?'\nBaaki: Rs '+fmt(d.remaining):(r2(d.remaining||0)<0?'\nAdvance bacha: Rs '+fmt(-d.remaining):'\nPAID'))+'\n- '+(d.firmName||'Anand Stones Suppliers');
 }
 function waNumber(){
   var n=document.getElementById('send-phone').value.replace(/[^0-9]/g,'');
@@ -1956,7 +1959,7 @@ function printBill(){
   var firm=_firm;
   var _veh=(data.vehicleNo||'').replace(/[^a-zA-Z0-9]/g,'');
   var pdfName=[_buyer,_firm,_veh].filter(Boolean).join('_').replace(/[^a-zA-Z0-9_ ]/g,'').replace(/\s+/g,'_')||'Sandstone_Bill';
-  var rc=data.remaining>0?'#B03020':'#2A8A48', rt=data.remaining>0?'Rs '+fmt(data.remaining):'PAID';
+  var rc=remCol(data.remaining), rt=remTxt(data.remaining);
   var roRow=(data.roundoff&&data.roundoff!==0)?'<div class="ar"><span style="color:#5A3A18">Round Off</span><span style="font-weight:700">'+roStr(data.roundoff)+'</span></div>':'';
   var pft={};
   data.items.forEach(function(it){
@@ -2194,7 +2197,7 @@ function emRecalc(){
   var paid = pf(document.getElementById('em-paid').value);
   var rem = r2(net - adv - paid);
   document.getElementById('em-netPayable').value = net.toFixed(2);
-  document.getElementById('em-remaining').value = rem > 0 ? rem.toFixed(2) : '0.00';
+  setRemField('em-remaining',rem);
   document.getElementById('em-live-total').innerHTML = '&#8377; ' + fmt(net);
   // refresh item badges too
   emItems.forEach(function(it){ emRefreshBadge(it.id); });
@@ -2357,7 +2360,7 @@ document.addEventListener('click', function(e){
 });
 
 /* ===== Google Drive Auto Backup + Auto Update (drop-in) ===== */
-const DRV_VER='2026.12.08-1';
+const DRV_VER='2026.12.08-2';
 const DriveBK=(function(){
   const APP='Sandstone Bill', DK='ss-drive';
   const getData=()=>(sbBackupData());
