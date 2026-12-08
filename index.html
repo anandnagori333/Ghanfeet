@@ -113,7 +113,8 @@ select{cursor:pointer;-webkit-appearance:none;appearance:none;background-color:v
 .btn-save{background:linear-gradient(135deg,var(--success),#1f7038);color:#fff;}
 .btn-print{background:linear-gradient(135deg,#1a3a6e,#2a5abf);color:#fff;}
 .btn-mine{background:linear-gradient(135deg,var(--mine),#7B4EC0);color:#fff;}
-.roundoff-row{background:linear-gradient(90deg,rgba(181,112,42,.07),transparent);border-radius:8px;padding:2px 0;}
+.ro-btn{flex-shrink:0;min-width:44px;height:44px;padding:0 10px;border:1.5px solid #B5702A;border-radius:8px;background:#fff8ee;color:#7A4A18;font-family:'Lora',serif;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+.roundoff-row{grid-column:1/-1;background:linear-gradient(90deg,rgba(181,112,42,.07),transparent);border-radius:8px;padding:2px 0;}
 
 /* SUMMARY */
 .summary-hero{background:linear-gradient(135deg,var(--primary-dark),var(--primary));border-radius:16px;padding:26px 22px;text-align:center;margin-bottom:16px;box-shadow:0 6px 24px var(--shadow);}
@@ -369,13 +370,13 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
       <div class="form-group"><label>Paid (&#8377;)</label><input type="number" id="paid" placeholder="0" oninput="recalcPayment()"></div>
       <div class="form-group roundoff-row">
         <label>Round Off (&#8377;)</label>
-        <input type="number" id="roundoff" placeholder="0.00" step="0.01" oninput="recalcPayment()">
+        <div style="display:flex;gap:6px;"><button type="button" class="ro-btn" onclick="roSign('roundoff',recalcPayment)">&plusmn;</button><input type="text" inputmode="decimal" autocomplete="off" id="roundoff" placeholder="0.00" oninput="recalcPayment()" style="min-width:0;"><button type="button" class="ro-btn" onclick="roAuto('roundoff',getSubTotal,recalcPayment)">Auto</button></div>
       </div>
       <div class="form-group"><label>Net Payable (&#8377;)</label><input type="number" id="netPayable" placeholder="Auto" readonly></div>
       <div class="form-group"><label>Remaining (&#8377;)</label><input type="number" id="remaining" placeholder="Auto" readonly></div>
     </div>
     <div style="margin-top:10px;font-size:11px;color:var(--text-light);background:var(--stone-pale);border-radius:8px;padding:7px 11px;">
-      &#128161; Round Off: positive value adds (+), negative value deducts (-) from total amount
+      &#128161; Round Off: <b>&plusmn;</b> dabao to minus/plus badle &middot; <b>Auto</b> = nearest &#8377;1 pe round
     </div>
   </div>
 
@@ -511,7 +512,7 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
           <div class="form-group"><label>Advance (&#8377;)</label><input type="number" id="em-advance" placeholder="0" oninput="emRecalc()"></div>
           <div class="form-group"><label>Amount Paid (&#8377;)</label><input type="number" id="em-paid" placeholder="0" oninput="emRecalc()"></div>
-          <div class="form-group"><label>Round Off (&#8377;)</label><input type="number" id="em-roundoff" placeholder="0" step="0.01" oninput="emRecalc()"></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>Round Off (&#8377;)</label><div style="display:flex;gap:6px;"><button type="button" class="ro-btn" onclick="roSign('em-roundoff',emRecalc)">&plusmn;</button><input type="text" inputmode="decimal" autocomplete="off" id="em-roundoff" placeholder="0" oninput="emRecalc()" style="min-width:0;"><button type="button" class="ro-btn" onclick="roAuto('em-roundoff',emGetSubTotal,emRecalc)">Auto</button></div></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
           <div class="form-group"><label>Net Payable (&#8377;)</label><input type="number" id="em-netPayable" readonly></div>
@@ -653,7 +654,10 @@ var MAIN_FIDS = [5,2,1];   // 1.Farsi 2.Tukda/Patiya 3.Muksar
 var EXTRA_FIDS = [3,4];   // Dhalde, Muksar in Ton (chhote button)
 var FIDS = MAIN_FIDS.concat(EXTRA_FIDS);
 
-function pf(v){ return parseFloat(v)||0; }
+function pf(v){ return parseFloat(String(v==null?'':v).replace(/[\u2212\u2013]/g,'-').replace(/,/g,''))||0; }
+function r2(n){ return Math.round((Number(n)+(n>=0?1:-1)*1e-9)*100)/100; }
+function roSign(id,cb){ var el=document.getElementById(id); var v=String(el.value).trim(); if(v.charAt(0)==='-') v=v.slice(1); else v='-'+v; el.value=v; if(cb)cb(); el.focus(); }
+function roAuto(id,subFn,cb){ var sub=r2(subFn()); var ro=r2(Math.round(sub)-sub); document.getElementById(id).value=ro?ro.toFixed(2):''; if(cb)cb(); }
 function fidOrder(list){ var seen={},o=[]; (list||[]).forEach(function(it){ var k=String(it.formulaId||1); if(F[k] && !seen[k]){ seen[k]=1; o.push(k); } }); return o; }
 function sortedKeys(obj, list){ return fidOrder(list).filter(function(k){ return obj && obj[k]; }); }
 function amtStr(n){ return 'Rs '+fmt(n||0); }
@@ -974,11 +978,11 @@ function getSubTotal(){
 function recalcPayment(){
   items.forEach(function(it){ refreshItemBadge(it.id); });
   var sub=getSubTotal();
-  var ro=pf(document.getElementById('roundoff').value);
-  var net=sub+ro;
+  var ro=r2(pf(document.getElementById('roundoff').value));
+  var net=r2(r2(sub)+ro);
   var adv=pf(document.getElementById('advance').value);
   var paid=pf(document.getElementById('paid').value);
-  var rem=net-adv-paid;
+  var rem=r2(net-adv-paid);
   document.getElementById('netPayable').value=net.toFixed(2);
   document.getElementById('remaining').value=rem>0?rem.toFixed(2):'0.00';
   document.getElementById('grandTotalAmt').innerHTML='&#8377; '+fmt(net);
@@ -987,11 +991,11 @@ function recalcPayment(){
 // ── SUMMARY ──
 function populateSummary(){
   var sub=getSubTotal();
-  var ro=pf(document.getElementById('roundoff').value);
-  var net=sub+ro;
+  var ro=r2(pf(document.getElementById('roundoff').value));
+  var net=r2(r2(sub)+ro);
   var adv=pf(document.getElementById('advance').value);
   var paid=pf(document.getElementById('paid').value);
-  var rem=net-adv-paid;
+  var rem=r2(net-adv-paid);
   var am=getActiveMine();
 
   document.getElementById('s-grandTotal').textContent='Rs '+fmt(net);
@@ -1027,11 +1031,11 @@ function populateSummary(){
 // ── BILL DATA ──
 function getBillData(){
   var sub=getSubTotal();
-  var ro=pf(document.getElementById('roundoff').value);
-  var net=sub+ro;
+  var ro=r2(pf(document.getElementById('roundoff').value));
+  var net=r2(r2(sub)+ro);
   var adv=pf(document.getElementById('advance').value);
   var paid=pf(document.getElementById('paid').value);
-  var rem=net-adv-paid;
+  var rem=r2(net-adv-paid);
   // Custom date or today
   var customDate = document.getElementById('billDate').value;
   var ds;
@@ -2184,11 +2188,11 @@ function emGetSubTotal(){
 
 function emRecalc(){
   var sub = emGetSubTotal();
-  var ro = pf(document.getElementById('em-roundoff').value);
-  var net = sub + ro;
+  var ro = r2(pf(document.getElementById('em-roundoff').value));
+  var net = r2(r2(sub) + ro);
   var adv = pf(document.getElementById('em-advance').value);
   var paid = pf(document.getElementById('em-paid').value);
-  var rem = net - adv - paid;
+  var rem = r2(net - adv - paid);
   document.getElementById('em-netPayable').value = net.toFixed(2);
   document.getElementById('em-remaining').value = rem > 0 ? rem.toFixed(2) : '0.00';
   document.getElementById('em-live-total').innerHTML = '&#8377; ' + fmt(net);
@@ -2209,11 +2213,11 @@ function saveEditedBill(){
   }
 
   var sub = emGetSubTotal();
-  var ro = pf(document.getElementById('em-roundoff').value);
-  var net = sub + ro;
+  var ro = r2(pf(document.getElementById('em-roundoff').value));
+  var net = r2(r2(sub) + ro);
   var adv = pf(document.getElementById('em-advance').value);
   var paid = pf(document.getElementById('em-paid').value);
-  var rem = net - adv - paid;
+  var rem = r2(net - adv - paid);
 
   // Update bill in place
   bill.firmName = cleanTxt(document.getElementById('em-firmName').value);
@@ -2353,7 +2357,7 @@ document.addEventListener('click', function(e){
 });
 
 /* ===== Google Drive Auto Backup + Auto Update (drop-in) ===== */
-const DRV_VER='2026.12.04-1';
+const DRV_VER='2026.12.08-1';
 const DriveBK=(function(){
   const APP='Sandstone Bill', DK='ss-drive';
   const getData=()=>(sbBackupData());
