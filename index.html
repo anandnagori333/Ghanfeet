@@ -342,7 +342,7 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
       <input type="text" id="firmName" placeholder="e.g. Anand Stones Suppliers">
     </div>
     <div class="form-grid">
-      <div class="form-group"><label>Buyer Name</label><input type="text" id="buyerName" placeholder="Enter buyer name"></div>
+      <div class="form-group"><label>Buyer Name</label><input type="text" id="buyerName" placeholder="Enter buyer name" oninput="buyerCarry()" onchange="buyerCarry()"></div>
       <div class="form-group"><label>Buyer Phone</label><input type="tel" id="buyerPhone" placeholder="e.g. 9876543210"></div>
     </div>
     <div class="form-grid">
@@ -366,7 +366,7 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
   <div class="card">
     <div class="card-title">&#128176; Payment Details</div>
     <div class="form-grid-5">
-      <div class="form-group"><label>Advance (&#8377;)</label><input type="number" id="advance" placeholder="0" oninput="recalcPayment()"></div>
+      <div class="form-group"><label>Advance (&#8377;)</label><input type="number" id="advance" placeholder="0" oninput="_advAuto=false;document.getElementById('adv-hint').style.display='none';recalcPayment()"></div>
       <div class="form-group"><label>Paid (&#8377;)</label><input type="number" id="paid" placeholder="0" oninput="recalcPayment()"></div>
       <div class="form-group roundoff-row">
         <label>Round Off (&#8377;)</label>
@@ -375,6 +375,7 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
       <div class="form-group"><label>Net Payable (&#8377;)</label><input type="number" id="netPayable" placeholder="Auto" readonly></div>
       <div class="form-group"><label>Remaining (&#8377;)</label><input type="number" id="remaining" placeholder="Auto" readonly></div>
     </div>
+    <div id="adv-hint" style="display:none;margin-top:10px;font-size:12px;color:#1a5abf;background:#E3ECFA;border-radius:8px;padding:8px 11px;font-weight:600;"></div>
     <div style="margin-top:10px;font-size:11px;color:var(--text-light);background:var(--stone-pale);border-radius:8px;padding:7px 11px;">
       &#128161; Round Off: <b>&plusmn;</b> dabao to minus/plus badle &middot; <b>Auto</b> = nearest &#8377;1 pe round
     </div>
@@ -1124,6 +1125,23 @@ function populateBill(data){
 }
 
 // ── SAVE & RESET ──
+var _advAuto=false;
+function _bnorm(n){ return String(n||'').trim().replace(/\s+/g,' ').toLowerCase(); }
+function buyerCarry(){
+  var name=_bnorm(document.getElementById('buyerName').value);
+  var advEl=document.getElementById('advance'), hint=document.getElementById('adv-hint');
+  var last=null;
+  if(name && name!=='--'){ for(var i=0;i<savedBills.length;i++){ if(_bnorm(savedBills[i].buyerName)===name){ last=savedBills[i]; break; } } }
+  var left=last?r2(last.remaining||0):0;
+  if(left<0 && (_advAuto || String(advEl.value).trim()==='')){
+    advEl.value=(-left).toFixed(2); _advAuto=true;
+    hint.innerHTML='&#8617; Pichle bill ('+(last.dateStr||'')+(last.billNo?', '+last.billNo:'')+') ka bacha advance <b>Rs '+fmt(-left)+'</b> Advance me bhar diya';
+    hint.style.display='';
+  } else if(left>=0 && _advAuto){
+    advEl.value=''; _advAuto=false; hint.style.display='none';
+  }
+  recalcPayment();
+}
 function saveBillAndReset(){
   if(getSubTotal()<=0 && !items.some(function(it){ return pf(it.qty)||pf(it.length); })){
     showToast('⚠ Pehle item ki size / qty bharo'); switchTab('entry'); return;
@@ -1138,6 +1156,7 @@ function confirmSave(){
   savedBills.unshift(data); billCounter++; saveStorage();
   items=[]; itemId=0;
   ['firmName','buyerName','buyerPhone','vehicleNo','billDate','advance','paid','roundoff','netPayable','remaining'].forEach(function(id){ document.getElementById(id).value=''; });
+  _advAuto=false; document.getElementById('adv-hint').style.display='none';
   // Reset date to today
   (function(){ var d=new Date(); var el=document.getElementById('billDate'); if(el){ el.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); } })();
   addItem(); renderMines(); switchTab('history');
@@ -2360,7 +2379,7 @@ document.addEventListener('click', function(e){
 });
 
 /* ===== Google Drive Auto Backup + Auto Update (drop-in) ===== */
-const DRV_VER='2026.12.08-2';
+const DRV_VER='2026.12.08-3';
 const DriveBK=(function(){
   const APP='Sandstone Bill', DK='ss-drive';
   const getData=()=>(sbBackupData());
