@@ -196,6 +196,10 @@ table.bt4 td:first-child,table.bt4 th:first-child{width:18px;}
 .bch-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .bch-actions .bch-btn{min-width:28%;}
 .f-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:7px;}
+.dmode{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:-4px 0 12px;}
+.dm-b{padding:9px 4px;border:1.5px dashed #B5702A;border-radius:10px;background:#fff;font-family:'Lora',serif;font-size:13px;font-weight:700;color:#7A4A18;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+.dm-b.on{background:#FFF1DC;border-style:solid;}
+.btn-fresh{background:var(--danger-light);color:var(--danger);margin-bottom:14px;}
 .f-chips-sm{grid-template-columns:repeat(2,auto);justify-content:start;margin-bottom:12px;}
 .f-chip{padding:12px 4px;border:1.5px solid var(--border);border-radius:10px;background:#fff;font-family:'Lora',serif;font-size:14px;font-weight:700;color:var(--stone-dark);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
 .f-chip-sm{padding:6px 12px;font-size:11px;font-weight:600;border-radius:20px;opacity:.85;}
@@ -330,6 +334,7 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
 
 <!-- ══ ENTRY PANEL ══ -->
 <div class="tab-panel active" id="panel-entry">
+  <button class="btn btn-fresh" onclick="freshEntry()">&#129529; Nayi Entry (sab saaf karo)</button>
 
   <div class="card">
     <div class="card-title">&#127970; Firm &amp; Buyer Information</div>
@@ -654,6 +659,15 @@ var F = {
 var MAIN_FIDS = [5,2,1];   // 1.Farsi 2.Tukda/Patiya 3.Muksar
 var EXTRA_FIDS = [3,4];   // Dhalde, Muksar in Ton (chhote button)
 var FIDS = MAIN_FIDS.concat(EXTRA_FIDS);
+// Seedha mode: size ki jagah total SqFt / GF seedha bharo
+Object.keys(F).forEach(function(k){
+  var f=F[k]; if(f.fields.length<2) return;
+  var oc=f.calc, od=f.detailStr;
+  f.calc=function(s){ return (s&&s.direct)?pf(s.total):oc(s); };
+  f.detailStr=function(s){ return (s&&s.direct)?('Seedha '+(s.total||0)+' '+f.unit):od(s); };
+});
+var lastDirect=false; try{ lastDirect=localStorage.getItem('ss_last_direct')==='1'; }catch(e){}
+function setLastDirect(v){ lastDirect=!!v; try{ localStorage.setItem('ss_last_direct',v?'1':'0'); }catch(e){} }
 
 function pf(v){ return parseFloat(String(v==null?'':v).replace(/[\u2212\u2013]/g,'-').replace(/,/g,''))||0; }
 function remTxt(r){ r=r2(r||0); return r>0?'Rs '+fmt(r):(r<0?'Advance bacha Rs '+fmt(-r):'PAID'); }
@@ -701,18 +715,22 @@ function itemCardHTML(it, idx, total, pre){
   function chip(n, small){
     return '<button type="button" class="f-chip'+(small?' f-chip-sm':'')+(it.formulaId===n?' on':'')+'" onclick="'+cf+'('+it.id+','+n+')">'+F[n].name+'</button>';
   }
-  var nc=f.fields.length;
+  var multi=f.fields.length>1, dir=multi&&it.direct;
+  var flds=dir?['total']:f.fields, lbls=dir?['Total '+f.unit]:f.labels;
+  var nc=flds.length;
+  var tg=multi?'<div class="dmode"><button type="button" class="dm-b'+(dir?'':' on')+'" onclick="toggleDirect('+it.id+','+(pre?1:0)+',0)">&#128207; Size se</button><button type="button" class="dm-b'+(dir?' on':'')+'" onclick="toggleDirect('+it.id+','+(pre?1:0)+',1)">&#9997; Seedha '+f.unit+'</button></div>':'';
   var h='<div class="item-row-header">'
       +'<span class="item-num-badge">Item #'+(idx+1)+'</span>'
       +'<div class="item-right-controls">'
         +'<button type="button" class="dup-btn" onclick="'+dp+'('+it.id+')" title="Same size copy">&#10697; Copy</button>'
-        +(total>1?'<button type="button" class="del-btn" onclick="'+rm+'('+it.id+')">&times;</button>':'')
+        +'<button type="button" class="del-btn" onclick="'+rm+'('+it.id+')" title="Item hatao">&times;</button>'
       +'</div></div>'
     +'<div class="f-chips">'+MAIN_FIDS.map(function(n){return chip(n,false);}).join('')+'</div>'
     +'<div class="f-chips f-chips-sm">'+EXTRA_FIDS.map(function(n){return chip(n,true);}).join('')+'</div>'
+    +tg
     +'<div class="dim-grid" style="grid-template-columns:repeat('+nc+',1fr);">';
-  f.fields.forEach(function(field, fi){
-    h+='<div class="form-group"><label>'+f.labels[fi]+'</label>'+numInput(it[field], up+'('+it.id+',\''+field+'\',this.value)', true)+'</div>';
+  flds.forEach(function(field, fi){
+    h+='<div class="form-group"><label>'+lbls[fi]+'</label>'+numInput(it[field], up+'('+it.id+',\''+field+'\',this.value)', true)+'</div>';
   });
   h+='</div>'
     +'<div class="rate-row">'
@@ -919,13 +937,29 @@ function updateEntryMineBadge(){
 function addItem(focus){
   var id=++itemId;
   var fid=lastFormulaId;
-  items.push({id:id, formulaId:fid, qty:'', length:'', breadth:'', height:'', rate:rateFor(fid)});
+  items.push({id:id, formulaId:fid, qty:'', length:'', breadth:'', height:'', total:'', direct:lastDirect, rate:rateFor(fid)});
   renderItems(); recalcPayment();
   if(focus===true) focusNewItem('items-container');
 }
 
+function toggleDirect(id, pre, on){
+  var arr=pre?emItems:items;
+  var it=arr.find(function(i){return i.id===id;}); if(!it) return;
+  on=!!on; if(!!it.direct===on) return;
+  it.direct=on; setLastDirect(on);
+  if(on){ var v=0; try{ it.direct=false; v=(F[it.formulaId]||F[1]).calc(it); }catch(e){} it.direct=true; it.total=v?String(Math.round(v*1000)/1000):''; }
+  if(pre){ emRenderItems(); emRecalc(); } else { renderItems(); recalcPayment(); }
+}
+function freshEntry(){
+  if(!confirm('Poori entry saaf karke naye sire se shuru karein?')) return;
+  items=[]; itemId=0;
+  ['buyerName','buyerPhone','vehicleNo','advance','paid','roundoff','netPayable','remaining'].forEach(function(id){ document.getElementById(id).value=''; });
+  _advAuto=false; document.getElementById('adv-hint').style.display='none';
+  var d=new Date(), el=document.getElementById('billDate'); if(el) el.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  addItem(); window.scrollTo(0,0); showToast('🧹 Nayi entry shuru');
+}
 function removeItem(id){
-  if(items.length<=1) return;
+  if(items.length<=1){ var it=items[0]; if(it){ it.qty='';it.length='';it.breadth='';it.height='';it.total=''; } renderItems(); recalcPayment(); showToast('Item khali kar diya'); return; }
   items=items.filter(function(i){return i.id!==id;});
   renderItems(); recalcPayment();
 }
@@ -946,7 +980,7 @@ function changeFormula(id, fid){
   if(!it) return;
   fid=parseInt(fid); if(it.formulaId===fid) return;
   it.formulaId=fid; setLastFormula(fid);
-  it.qty=''; it.length=''; it.breadth=''; it.height=''; it.rate=rateFor(fid);
+  it.qty=''; it.length=''; it.breadth=''; it.height=''; it.total=''; it.rate=rateFor(fid);
   renderItems(); recalcPayment();
 }
 
@@ -1143,7 +1177,7 @@ function buyerCarry(){
   recalcPayment();
 }
 function saveBillAndReset(){
-  if(getSubTotal()<=0 && !items.some(function(it){ return pf(it.qty)||pf(it.length); })){
+  if(getSubTotal()<=0 && !items.some(function(it){ return pf(it.qty)||pf(it.length)||pf(it.total); })){
     showToast('⚠ Pehle item ki size / qty bharo'); switchTab('entry'); return;
   }
   document.getElementById('modal-buyer-name').textContent=document.getElementById('buyerName').value.trim()||'(No Name)';
@@ -1733,12 +1767,12 @@ function getSizeGroups(data){
   (data.items||[]).forEach(function(it){
     var fid=it.formulaId||1, f=F[fid]||F[1];
     var val=0; try{ val=f.calc(it); }catch(e){}
-    if(val===0 && !pf(it.qty)) return; // khali item skip
+    if(val===0 && !pf(it.qty) && !pf(it.total)) return; // khali item skip
     if(!secs[fid]){ secs[fid]={fid:fid, f:f, rows:[], map:{}, nag:0, total:0}; order.push(fid); }
     var sec=secs[fid];
     var hasDims=f.fields.length>1;
-    var nag=hasDims?(pf(it.qty)||1):pf(it.qty);
-    var key=hasDims?sizeLabel(f,it):'_all';
+    var nag=hasDims?(it.direct?0:(pf(it.qty)||1)):pf(it.qty);
+    var key=hasDims?(it.direct?'Seedha (bina size)':sizeLabel(f,it)):'_all';
     if(!sec.map[key]){ sec.map[key]={size:key, nag:0, total:0}; sec.rows.push(sec.map[key]); }
     sec.map[key].nag+=nag; sec.map[key].total+=val;
     sec.nag+=nag; sec.total+=val;
@@ -2145,14 +2179,14 @@ function emAddItem(focus){
   var newId = ++emItemId;
   var prev = emItems[emItems.length-1];
   var fid = prev ? (prev.formulaId||1) : lastFormulaId;
-  emItems.push({id:newId, formulaId:fid, qty:'', length:'', breadth:'', height:'', rate:(prev&&prev.formulaId===fid?prev.rate:rateFor(fid))||''});
+  emItems.push({id:newId, formulaId:fid, qty:'', length:'', breadth:'', height:'', total:'', direct:prev?!!prev.direct:lastDirect, rate:(prev&&prev.formulaId===fid?prev.rate:rateFor(fid))||''});
   emRenderItems();
   emRecalc();
   if(focus===true) focusNewItem('em-items-container');
 }
 
 function emRemoveItem(id){
-  if(emItems.length <= 1){ showToast('At least one item required.'); return; }
+  if(emItems.length <= 1){ var it=emItems[0]; if(it){ it.qty='';it.length='';it.breadth='';it.height='';it.total=''; } emRenderItems(); emRecalc(); showToast('Item khali kar diya'); return; }
   emItems = emItems.filter(function(i){ return i.id !== id; });
   emRenderItems();
   emRecalc();
@@ -2173,7 +2207,7 @@ function emChangeFormula(id, fid){
   if(!it) return;
   fid=parseInt(fid); if(it.formulaId===fid) return;
   it.formulaId = fid; setLastFormula(fid);
-  it.qty=''; it.length=''; it.breadth=''; it.height=''; it.rate=rateFor(fid);
+  it.qty=''; it.length=''; it.breadth=''; it.height=''; it.total=''; it.rate=rateFor(fid);
   emRenderItems();
   emRecalc();
 }
@@ -2379,7 +2413,7 @@ document.addEventListener('click', function(e){
 });
 
 /* ===== Google Drive Auto Backup + Auto Update (drop-in) ===== */
-const DRV_VER='2026.12.08-3';
+const DRV_VER='2026.12.08-4';
 const DriveBK=(function(){
   const APP='Sandstone Bill', DK='ss-drive';
   const getData=()=>(sbBackupData());
