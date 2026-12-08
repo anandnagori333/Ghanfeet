@@ -344,7 +344,7 @@ input.num-in:focus{border-color:#B5702A;box-shadow:0 0 0 3px rgba(181,112,42,.18
     </div>
     <div class="form-group" style="margin-bottom:12px;">
       <label>Firm / Company Name (shown on bill)</label>
-      <input type="text" id="firmName" placeholder="e.g. Anand Stones Suppliers">
+      <input type="text" id="firmName" placeholder="e.g. Anand Stones Suppliers" oninput="saveFirm()">
     </div>
     <div class="form-grid">
       <div class="form-group"><label>Buyer Name</label><input type="text" id="buyerName" placeholder="Enter buyer name" oninput="buyerCarry()" onchange="buyerCarry()"></div>
@@ -1159,6 +1159,13 @@ function populateBill(data){
 }
 
 // ── SAVE & RESET ──
+// Firm name ek baar likho, har bill me wahi aaye
+function saveFirm(){ try{ localStorage.setItem('ss_firm', document.getElementById('firmName').value); }catch(e){} }
+function loadFirm(){
+  var v=null; try{ v=localStorage.getItem('ss_firm'); }catch(e){}
+  if(v==null){ for(var i=0;i<savedBills.length;i++){ if(savedBills[i].firmName){ v=savedBills[i].firmName; break; } } }
+  document.getElementById('firmName').value=v||'';
+}
 var _advAuto=false;
 function _bnorm(n){ return String(n||'').trim().replace(/\s+/g,' ').toLowerCase(); }
 function buyerCarry(){
@@ -1189,7 +1196,8 @@ function confirmSave(){
   var data=getBillData(); data.savedAt=new Date().toISOString();
   savedBills.unshift(data); billCounter++; saveStorage();
   items=[]; itemId=0;
-  ['firmName','buyerName','buyerPhone','vehicleNo','billDate','advance','paid','roundoff','netPayable','remaining'].forEach(function(id){ document.getElementById(id).value=''; });
+  ['buyerName','buyerPhone','vehicleNo','billDate','advance','paid','roundoff','netPayable','remaining'].forEach(function(id){ document.getElementById(id).value=''; });
+  loadFirm();
   _advAuto=false; document.getElementById('adv-hint').style.display='none';
   // Reset date to today
   (function(){ var d=new Date(); var el=document.getElementById('billDate'); if(el){ el.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); } })();
@@ -2318,7 +2326,7 @@ function switchTab(tab){
   if(tab==='mines') renderMines();
 }
 
-loadStorage(); renderMines(); updateEntryMineBadge(); addItem();
+loadStorage(); renderMines(); updateEntryMineBadge(); addItem(); loadFirm();
 setTimeout(function(){
   if(isIOSDevice() && location.protocol!=='https:') showToast('⚠ PDF share ke liye app GitHub Pages (https) link se kholo');
 }, 800);
@@ -2413,7 +2421,7 @@ document.addEventListener('click', function(e){
 });
 
 /* ===== Google Drive Auto Backup + Auto Update (drop-in) ===== */
-const DRV_VER='2026.12.08-4';
+const DRV_VER='2026.12.08-5';
 const DriveBK=(function(){
   const APP='Sandstone Bill', DK='ss-drive';
   const getData=()=>(sbBackupData());
